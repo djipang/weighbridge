@@ -71,6 +71,20 @@ class WeighbridgeTest extends TestCase
         $this->assertEquals(0, DeliveryNote::where('weighbridge_ticket_id', $ticket->id)->count());
     }
 
+    public function test_dispatch_requires_approved_ticket_and_prevents_duplicate_delivery_notes(): void
+    {
+        $ticket = WeighbridgeTicket::where('ticket_number', 'WB-2026-002')->firstOrFail();
+
+        $this->post(route('tickets.dispatch', $ticket))->assertRedirect()->assertSessionHas('error');
+        $this->assertDatabaseMissing('delivery_notes', ['weighbridge_ticket_id' => $ticket->id]);
+
+        $this->post(route('tickets.weigh', $ticket), ['gross_weight_kg' => 12000]);
+        $this->post(route('tickets.dispatch', $ticket))->assertRedirect()->assertSessionHas('success');
+        $this->post(route('tickets.dispatch', $ticket))->assertRedirect()->assertSessionHas('error');
+
+        $this->assertDatabaseCount('delivery_notes', 1);
+    }
+
     public function test_can_create_next_ticket_for_remaining_so_qty_and_rejects_completed_so(): void
     {
         $so = SalesOrder::where('so_number', 'SO-2026-001')->firstOrFail();
